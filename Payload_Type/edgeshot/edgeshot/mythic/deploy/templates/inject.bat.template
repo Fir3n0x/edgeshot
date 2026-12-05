@@ -43,8 +43,8 @@ if errorlevel 1 (
 :: rd /S /Q "%PROFILE_PATH%\Service Worker\CacheStorage" 2>nul
 
 :: Open then close browser to reset internal state
-echo [*] Opening {{BROWSER_NAME}} to reset state...
-start "" "%PROC_NAME%"
+echo [*] Opening {{BROWSER_NAME}} (headless) to reset state...
+start "" "%PROC_NAME%" --headless=new
 timeout /t 3 /nobreak >nul
 taskkill /F /IM "%PROC_NAME%" 2>nul
 timeout /t 1 /nobreak >nul
