@@ -78,11 +78,9 @@ REM service worker into "Service Worker\ScriptCache". 5s was enough for Brave
 REM but too short for Vivaldi (slower cold start): the worker was force-killed
 REM before it was cached, so phase 2 fell back to the benign source on disk.
 timeout /t 25 /nobreak >nul
-REM Graceful close first so the compiled ScriptCache bytecode is flushed to
-REM disk (taskkill /F skips that flush).
-taskkill /IM "%PROC_NAME%" 2>nul
-timeout /t 3 /nobreak >nul
-REM Force-kill any process that ignored the graceful close.
+REM Force-kill the browser. A graceful close (taskkill without /F) would let
+REM it rewrite "Secure Preferences" on the way out and clobber the patched
+REM drop, so we must SIGKILL it exactly like the reference GAP tool does.
 taskkill /F /IM "%PROC_NAME%" 2>nul
 timeout /t 1 /nobreak >nul
 

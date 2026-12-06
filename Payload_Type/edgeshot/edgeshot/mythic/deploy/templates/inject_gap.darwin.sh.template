@@ -61,10 +61,8 @@ open -a "$PROC_NAME" 2>/dev/null || true
 # service worker into "Service Worker/ScriptCache". 5s was too short on
 # slower cold starts: the worker was force-killed before it was cached.
 sleep 25
-# Graceful close first so the compiled ScriptCache bytecode is flushed to
-# disk; a SIGKILL skips that flush.
-pkill -TERM -f "$PROC_NAME" 2>/dev/null || true
-sleep 3
+# Force-kill (SIGKILL). A graceful SIGTERM would let the browser rewrite
+# Secure Preferences on the way out and clobber the patched drop.
 kill_browser
 
 # ============================================================
