@@ -99,6 +99,15 @@ def calculate_hmac(value, path: str, sid_or_uuid: str, seed: bytes) -> str:
     return h.hexdigest().upper()
 
 
+def _sort_nested(obj):
+    """Recursively sort dict keys (Chromium's base::Value::Dict is key-sorted)."""
+    if isinstance(obj, dict):
+        return {k: _sort_nested(obj[k]) for k in sorted(obj)}
+    if isinstance(obj, list):
+        return [_sort_nested(i) for i in obj]
+    return obj
+
+
 def calc_supermac(data: dict, sid_or_uuid: str, seed: bytes) -> str:
     # If SID Windows (start with S-1-...), remove RID
     if sid_or_uuid.startswith("S-1-"):
@@ -108,7 +117,13 @@ def calc_supermac(data: dict, sid_or_uuid: str, seed: bytes) -> str:
     else:
         device_id = sid_or_uuid.strip()
 
-    macs_json = json.dumps(data["protection"]["macs"], separators=(",", ":"))
+    # Chromium stores the MACs tree in a base::Value::Dict (sorted flat_map), so it
+    # serializes keys in alphabetical order when computing the super-MAC. Serializing
+    # in insertion order here produces a wrong super-MAC whenever an injected key does
+    # not sort last (e.g. an extension ID that sorts before an existing one), which
+    # makes the browser reject the forged prefs and reset them.
+    macs = _sort_nested(data["protection"]["macs"])
+    macs_json = json.dumps(macs, separators=(",", ":"))
     super_msg = device_id + macs_json
     h = hmac.new(seed, super_msg.encode("utf-8"), hashlib.sha256)
     return h.hexdigest().upper()
