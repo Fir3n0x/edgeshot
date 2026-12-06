@@ -44,8 +44,8 @@ cp -f "$CLEAN_PREFS" "$PROFILE_PATH/Secure Preferences" || { echo "[!] Failed to
 # rm -rf "$PROFILE_PATH/Service Worker/CacheStorage" 2>/dev/null || true
 
 # Open then close browser to reset internal state
-echo "[*] Opening {{BROWSER_NAME}} (headless) to reset state..."
-("$PROC_NAME" --headless=new >/dev/null 2>&1 &) || true
+echo "[*] Opening {{BROWSER_NAME}} to reset state..."
+("$PROC_NAME" >/dev/null 2>&1 &) || true
 sleep 3
 kill_browser
 

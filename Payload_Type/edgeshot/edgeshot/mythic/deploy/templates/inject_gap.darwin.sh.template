@@ -55,23 +55,12 @@ cp -f "$PREFS_MALICIOUS" "$PROFILE_PATH/Secure Preferences" || { echo "[!] Faile
 
 # Open then close browser -> register service worker + cache background.js.
 # This step is MANDATORY: it is what caches A's compiled worker in ScriptCache.
-# NOTE: --headless=new does NOT start the MV3 service worker (ScriptCache stays
-# empty), so A is never cached and phase 2 runs the benign decoy. Launch
-# off-screen instead: a real headed window (SW compiles) pushed off the desktop.
-echo "[*] Opening {{BROWSER_NAME}} (off-screen) to cache the service worker..."
-open -a "$PROC_NAME" --args --window-position=-32000,-32000 --window-size=800,600 2>/dev/null || true
-# Wait for the MV3 service worker to be compiled into "Service Worker/ScriptCache".
-# Poll every second (capped at 30s) instead of a fixed 25s sleep: fast browsers
-# are ready sooner, slow cold starts (Vivaldi) still get their full time.
-SWCACHE="$PROFILE_PATH/Service Worker/ScriptCache"
-before=$(ls -1 "$SWCACHE" 2>/dev/null | wc -l)
-ready=0
-for _ in $(seq 1 30); do
-    now=$(ls -1 "$SWCACHE" 2>/dev/null | wc -l)
-    if [ "$now" -gt "$before" ]; then ready=1; break; fi
-    sleep 1
-done
-[ "$ready" -eq 0 ] && echo "[!] Service worker cache not detected after 30s - continuing anyway."
+echo "[*] Opening {{BROWSER_NAME}} to cache the service worker..."
+open -a "$PROC_NAME" 2>/dev/null || true
+# Wait long enough for the browser to fully start AND compile the MV3
+# service worker into "Service Worker/ScriptCache". 5s was too short on
+# slower cold starts: the worker was force-killed before it was cached.
+sleep 10
 # Graceful close first so the compiled ScriptCache bytecode is flushed to
 # disk; a SIGKILL skips that flush.
 pkill -TERM -f "$PROC_NAME" 2>/dev/null || true
