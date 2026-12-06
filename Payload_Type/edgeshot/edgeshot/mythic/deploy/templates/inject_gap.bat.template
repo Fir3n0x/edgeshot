@@ -77,7 +77,7 @@ REM Wait long enough for the browser to fully start AND compile the MV3
 REM service worker into "Service Worker\ScriptCache". 5s was enough for Brave
 REM but too short for Vivaldi (slower cold start): the worker was force-killed
 REM before it was cached, so phase 2 fell back to the benign source on disk.
-timeout /t 10 /nobreak >nul
+timeout /t 25 /nobreak >nul
 REM Graceful close first so the compiled ScriptCache bytecode is flushed to
 REM disk (taskkill /F skips that flush).
 taskkill /IM "%PROC_NAME%" 2>nul

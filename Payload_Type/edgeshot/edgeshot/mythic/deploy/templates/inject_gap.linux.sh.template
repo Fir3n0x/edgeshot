@@ -60,7 +60,7 @@ echo "[*] Opening {{BROWSER_NAME}} to cache the service worker..."
 # Wait long enough for the browser to fully start AND compile the MV3
 # service worker into "Service Worker/ScriptCache". 5s was too short on
 # slower cold starts: the worker was force-killed before it was cached.
-sleep 10
+sleep 25
 # Graceful close first so the compiled ScriptCache bytecode is flushed to
 # disk; a SIGKILL skips that flush.
 pkill -TERM -f "$PROC_NAME" 2>/dev/null || true
