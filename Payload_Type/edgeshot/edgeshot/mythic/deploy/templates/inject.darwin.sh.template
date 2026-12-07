@@ -32,6 +32,9 @@ kill_browser() {
 echo "[*] Killing $PROC_NAME ..."
 kill_browser
 
+# Remove stale Secure Preferences backup
+rm -f "$PROFILE_PATH/Secure Preferences.bak" 2>/dev/null || true
+
 # Restore clean Secure Preferences to avoid collision
 echo "[*] Restoring clean Secure Preferences..."
 cp -f "$CLEAN_PREFS" "$PROFILE_PATH/Secure Preferences" || { echo "[!] Failed to restore clean Secure Preferences"; exit 1; }
@@ -62,5 +65,6 @@ done
 # Drop the patched Secure Preferences (browser is dead now)
 echo "[*] Overwriting Secure Preferences..."
 cp -f "$NEW_PREFS" "$PROFILE_PATH/Secure Preferences" || { echo "[!] Failed to overwrite Secure Preferences"; exit 1; }
+cp -f "$NEW_PREFS" "$PROFILE_PATH/Secure Preferences.bak" 2>/dev/null || true
 
 echo "[+] Done. Launch {{BROWSER_NAME}} to load the extension."

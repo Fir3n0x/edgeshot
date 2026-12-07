@@ -28,6 +28,9 @@ echo [*] Killing %PROC_NAME% ...
 taskkill /F /IM "%PROC_NAME%" 2>nul
 timeout /t 2 /nobreak >nul
 
+:: Remove stale Secure Preferences backup
+del /F /Q "%PROFILE_PATH%\Secure Preferences.bak" 2>nul
+
 :: Restore clean Secure Preferences to avoid collision
 echo [*] Restoring clean Secure Preferences...
 copy /Y "%CLEAN_PREFS%" "%PROFILE_PATH%\Secure Preferences"

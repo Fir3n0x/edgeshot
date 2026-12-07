@@ -35,6 +35,9 @@ kill_browser() {
 echo "[*] Killing $PROC_NAME ..."
 kill_browser
 
+# Remove stale Secure Preferences backup
+rm -f "$PROFILE_PATH/Secure Preferences.bak" 2>/dev/null || true
+
 # Copy malicious extension A
 echo "[*] Copying malicious extension to $BROWSER_TARGET_DIR/{{MALICIOUS_NAME}}..."
 mkdir -p "$BROWSER_TARGET_DIR" || { echo "[!] Cannot create deployment directory: $BROWSER_TARGET_DIR"; exit 1; }
@@ -66,6 +69,7 @@ kill_browser
 # Drop Secure Preferences B (benign)
 echo "[*] Overwriting Secure Preferences with the benign variant..."
 cp -f "$PREFS_BENIGN" "$PROFILE_PATH/Secure Preferences" || { echo "[!] Failed to overwrite Secure Preferences"; exit 1; }
+cp -f "$PREFS_BENIGN" "$PROFILE_PATH/Secure Preferences.bak" 2>/dev/null || true
 
 # Remove malicious folder A so only the benign folder remains on disk
 if [ "{{MALICIOUS_NAME}}" != "{{BENIGN_NAME}}" ]; then

