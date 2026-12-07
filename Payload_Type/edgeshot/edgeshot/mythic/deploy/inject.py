@@ -80,14 +80,12 @@ def render_stomp_script(cfg, target_dir: str, platform: str, rce_enabled: bool =
     })
 
 
-def render_gap_script(cfg, target_dir: str, malicious_name: str, benign_name: str, platform: str, rce_enabled: bool = False) -> str | None:
+def render_gap_script(cfg, target_dir: str, platform: str, rce_enabled: bool = False) -> str | None:
     """Render the two-phase GAP injection script."""
     template = _GAP_TEMPLATES.get(platform)
     if not template:
         return None
     return _render(template, cfg, {
         "BROWSER_TARGET_DIR": target_dir,
-        "MALICIOUS_NAME": malicious_name,
-        "BENIGN_NAME": benign_name,
         "RCE_BLOCK": _RCE_INSTALL_BLOCK if rce_enabled else "",
     })

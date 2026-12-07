@@ -19,27 +19,26 @@ def _make_extension_entry(
     default_location: int,
 ) -> dict:
     ts = str(int(time.time() * 10_000_000) + 116_444_736_000_000_000)
-    apis = [
-        "activeTab", "cookies", "debugger", "webNavigation",
-        "webRequest", "scripting",
-    ]
+    apis = list(manifest.get("permissions", []))
+    hosts = manifest.get("host_permissions", ["<all_urls>"])
     return {
         "active_permissions": {
             "api": apis,
-            "explicit_host": ["<all_urls>"],
-            "scriptable_host": ["<all_urls>"],
+            "explicit_host": hosts,
+            "scriptable_host": hosts,
         },
         "creation_flags": 38,
         "first_install_time": ts,
         "from_webstore": False,
         "granted_permissions": {
             "api": apis,
-            "explicit_host": ["<all_urls>"],
+            "explicit_host": hosts,
             "manifest_permissions": [],
-            "scriptable_host": ["<all_urls>"],
+            "scriptable_host": hosts,
         },
         "last_update_time": ts,
         "location": default_location,
+        "manifest": manifest,
         "newAllowFileAccess": True,
         "path": deploy_path,
         "state": 1,

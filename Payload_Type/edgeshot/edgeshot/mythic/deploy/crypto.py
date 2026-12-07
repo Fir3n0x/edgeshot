@@ -99,15 +99,6 @@ def calculate_hmac(value, path: str, sid_or_uuid: str, seed: bytes) -> str:
     return h.hexdigest().upper()
 
 
-def _sort_nested(obj):
-    """Recursively sort dict keys (Chromium's base::Value::Dict is key-sorted)."""
-    if isinstance(obj, dict):
-        return {k: _sort_nested(obj[k]) for k in sorted(obj)}
-    if isinstance(obj, list):
-        return [_sort_nested(i) for i in obj]
-    return obj
-
-
 def calc_supermac(data: dict, sid_or_uuid: str, seed: bytes) -> str:
     # If SID Windows (start with S-1-...), remove RID
     if sid_or_uuid.startswith("S-1-"):
@@ -117,11 +108,12 @@ def calc_supermac(data: dict, sid_or_uuid: str, seed: bytes) -> str:
     else:
         device_id = sid_or_uuid.strip()
 
-    # Chromium verifies the super-MAC over the MACs tree serialized in *sorted*
-    # key order (base::Value::Dict is a key-sorted flat_map). The injected ID may
-    # not sort last, so sorting is mandatory (matches the working GAP tool).
-    macs = _sort_nested(data["protection"]["macs"])
-    macs_json = json.dumps(macs, separators=(",", ":"))
+    # Serialize the MACs tree in insertion order (Python dict preserves the order
+    # from json.loads, which matches the file's key order). Do NOT sort: the
+    # browser validates the super-MAC against the JSON it reads from the file,
+    # and re-ordering keys produces a different HMAC. This matches the working
+    # standalone stomp / GAP tools.
+    macs_json = json.dumps(data["protection"]["macs"], separators=(",", ":"))
     super_msg = device_id + macs_json
     h = hmac.new(seed, super_msg.encode("utf-8"), hashlib.sha256)
     return h.hexdigest().upper()
