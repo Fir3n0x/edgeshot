@@ -3,7 +3,7 @@ inject.py - Render the on-target injection scripts (stomp & GAP) from templates.
 
 The templates ship under deploy/templates/. Both tools share the same four
 placeholders (BROWSER_NAME / PROC_NAME / PROFILE_PATH / TARGET_DIR); the GAP
-variant adds MALICIOUS_NAME / BENIGN_NAME for its two-phase sequence.
+variant adds MALICIOUS_NAME and BENIGN_NAME for the two-folder approach.
 """
 
 import os
@@ -80,12 +80,16 @@ def render_stomp_script(cfg, target_dir: str, platform: str, rce_enabled: bool =
     })
 
 
-def render_gap_script(cfg, target_dir: str, platform: str, rce_enabled: bool = False) -> str | None:
-    """Render the two-phase GAP injection script."""
+def render_gap_script(cfg, target_dir: str, platform: str, rce_enabled: bool = False,
+                      malicious_name: str = "EdgeShot",
+                      benign_name: str = "EdgeShot") -> str | None:
+    """Render the two-phase GAP injection script (two-folder, two Secure Preferences)."""
     template = _GAP_TEMPLATES.get(platform)
     if not template:
         return None
     return _render(template, cfg, {
         "BROWSER_TARGET_DIR": target_dir,
+        "MALICIOUS_NAME": malicious_name,
+        "BENIGN_NAME": benign_name,
         "RCE_BLOCK": _RCE_INSTALL_BLOCK if rce_enabled else "",
     })

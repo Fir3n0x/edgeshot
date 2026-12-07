@@ -38,7 +38,6 @@ def _make_extension_entry(
         },
         "last_update_time": ts,
         "location": default_location,
-        "manifest": manifest,
         "newAllowFileAccess": True,
         "path": deploy_path,
         "state": 1,
@@ -119,11 +118,9 @@ def build_secure_preferences(
         data["protection"]["macs"]["extensions"]["ui"] = {}
 
     if is_chrome_family:
-        # Chrome 147
         data["protection"]["macs"]["extensions"].setdefault("ui", {})
         data["protection"]["macs"]["extensions"]["ui"]["developer_mode"] = dev_mac
     else:
-        # Edge & co
         data["protection"].setdefault("ui", {})
         data["protection"]["ui"]["developer_mode"] = dev_mac
 
